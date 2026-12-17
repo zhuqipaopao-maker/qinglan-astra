@@ -1,0 +1,21 @@
+{
+  "name": "dongfeng-pool-astra",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node check.mjs",
+    "start": "node serve.mjs",
+    "pack": "node pack.mjs",
+    "bake": "node dump.mjs && node src/bake.mjs 12 1024 6"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "three": "^0.187.0"
+  }
+}

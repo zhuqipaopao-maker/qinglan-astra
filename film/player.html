@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>晴岚 · 逐帧对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101815;color:#f4efe4;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{width:min(94vw,134vh,1400px);margin:clamp(16px,4vh,80px) auto}
+header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:500 27px "Songti SC",serif;letter-spacing:.08em;margin:0}
+small,footer{font-size:12px;letter-spacing:.07em;color:#a8b9b0}
+figure{margin:20px 0 16px;position:relative;overflow:hidden;border-radius:5px;cursor:ew-resize;touch-action:none;--pos:50%}
+canvas{display:block;width:100%;aspect-ratio:16/9}
+figure span{position:absolute;background:#0b1410b8;padding:6px 11px;top:3%;left:2%;border-radius:3px;font-size:13px;pointer-events:none}
+figure span+span{left:auto;right:2%}
+i{left:var(--pos);position:absolute;height:100%;top:0;width:2px;box-shadow:0 0 6px #0005;background:white;pointer-events:none}
+i:after{content:"↔";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);background:#fcfcf7;color:#1b332f;width:34px;line-height:34px;text-align:center;border-radius:50%;font:normal 20px/34px system-ui}
+#split{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+button{color:inherit;white-space:nowrap;cursor:pointer;background:none;border:1px solid #53675b;font:inherit;border-radius:22px;padding:8px 14px}
+button:hover,button:focus-visible{border-color:white}button#play{background:#e8eedf;color:#122119;border-color:transparent;min-width:72px}
+.bar{margin-bottom:18px}#seek{accent-color:#e2edde;min-width:40px;flex:1}
+time{font-variant-numeric:tabular-nums}nav{display:flex;gap:7px;flex-wrap:wrap}
+footer{border-top:1px solid #31453b;padding-top:15px;flex-wrap:wrap}
+footer button{padding:5px 13px}figure:focus-within{outline:2px solid #b8cdb8}
+@media(max-width:640px){h1{font-size:21px}small{font-size:10px}.bar{gap:7px}button{padding:6px 8px}#play{min-width:48px!important}.bar time{font-size:11px}footer{font-size:11px}}
+</style>
+<main><header><h1>晴岚 · 午后</h1><small>同一镜头　/　8 秒　/　30 fps</small></header>
+<figure><canvas width="1280" height="720"></canvas><span>自研引擎</span><span>Cycles</span><i></i><input aria-label="左右画面分界" type="range" min="0" max="1280" value="640" id="split"></figure>
+<div class="bar"><button id="play">播放</button><input id="seek" aria-label="时间轴" type="range" min="0" max="239" value="0"><time>001 / 240</time><button id="sound">静音</button></div>
+<footer><nav><button data-frame="12">门内</button><button data-frame="96">过门</button><button data-frame="135">叶片</button><button data-frame="228">池边</button><button id="detail" hidden>4K 局部</button></nav><div>拖动分界线对照　·　← → 逐帧　·　空格播放</div></footer>
+<video hidden preload="auto" playsinline src="data:video/mp4;base64,__EMBEDDED__"></video></main>
+<script>
+const $=q=>document.querySelector(q),v=$('video'),ctx=$('canvas').getContext('2d'),seek=$('#seek'),split=$('#split'),play=$('#play'),sound=$('#sound'),view=$('figure')
+const crops=/*DETAILS*/{},detail=$('#detail')
+let zoom=0
+for(const key of Object.keys(crops)){
+ crops[key]=crops[key].map(data=>{
+   const im=new Image()
+   im.onload=()=>paint()
+   im.src='data:image/jpeg;base64,'+data
+   return im
+ })
+}
+detail.hidden=!Object.keys(crops).length
+function focusFrame(n){
+ zoom=n
+ detail.textContent=zoom?'还原全景':'4K 局部'
+}
+detail.onclick=()=>{
+ if(zoom){focusFrame(0);paint();return}
+ const frame=Number(seek.value)+1
+ const nearest=Object.keys(crops).map(Number).sort((a,b)=>Math.abs(a-frame)-Math.abs(b-frame))[0]
+ go(nearest-1);focusFrame(nearest);paint()
+}
+function paint(){
+ if(v.readyState<2)return
+ const x=+split.value
+ const pair=crops[zoom]
+ if(pair&&pair.every(i=>i.naturalWidth)){
+   if(x>0)ctx.drawImage(pair[0],0,0,x,720,0,0,x,720)
+   if(x<1280)ctx.drawImage(pair[1],x,0,1280-x,720,x,0,1280-x,720)
+ }else{
+ if(x>0)ctx.drawImage(v,0,0,x,720,0,0,x,720)
+ if(x<1280)ctx.drawImage(v,x,720,1280-x,720,x,0,1280-x,720)
+ }
+ view.style.setProperty('--pos',x/12.8+'%')
+ const frame=Math.min(239,Math.floor(v.currentTime*30+.0002))
+ seek.value=frame;$('time').textContent=String(frame+1).padStart(3,'0')+' / 240'
+}
+function loop(){paint();if(!v.paused)requestAnimationFrame(loop)}
+v.onloadeddata=v.onseeked=paint
+v.onplay=()=>{focusFrame(0);play.textContent='暂停';loop()};v.onpause=()=>{play.textContent='播放';paint()};v.onended=()=>{play.textContent='重播';paint()}
+play.onclick=()=>v.paused?v.play():v.pause()
+function go(n){focusFrame(0);v.pause();v.currentTime=(Math.max(0,Math.min(239,n))+.25)/30}
+seek.oninput=()=>go(+seek.value);split.oninput=paint
+sound.onclick=()=>{v.muted=!v.muted;sound.textContent=v.muted?'有声':'静音'}
+for(const b of document.querySelectorAll('nav button[data-frame]'))b.onclick=()=>{const active=zoom;go(+b.dataset.frame-1);if(active)focusFrame(+b.dataset.frame)}
+onkeydown=e=>{if(e.code==='Space'){e.preventDefault();play.click()}else if(['ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();go(+seek.value+(e.code==='ArrowRight'?1:-1))}}
+paint()
+</script></html>
